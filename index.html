@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HABIONE 公式LINE</title>
+<style>
+  :root{
+    --paper:#fbfbf9; --ink:#17211c; --sub:#5c645e;
+    --green:#1e6b4e; --hairline:#e4e7e2; --line-green:#06c755;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+    background:var(--paper); color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+    padding:28px 20px; -webkit-font-smoothing:antialiased;
+  }
+  .card{width:100%; max-width:400px; text-align:center;}
+  .logo{width:min(240px,72%); height:auto; margin:8px auto 6px; display:block;}
+  .rule{width:36px; height:2px; background:var(--green); margin:22px auto;}
+  .lead{font-size:15px; line-height:1.9; color:var(--ink);}
+  .lead strong{color:var(--green);}
+  .status{font-size:13px; color:var(--sub); margin-top:18px; min-height:1.4em;}
+  .spinner{
+    width:24px; height:24px; margin:14px auto 0; border-radius:50%;
+    border:3px solid var(--hairline); border-top-color:var(--green);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){ .spinner{animation:none;} }
+  a.btn{
+    display:block; margin:22px auto 0; padding:16px 20px; max-width:320px;
+    border-radius:99px; background:var(--line-green); color:#fff;
+    text-decoration:none; font-weight:700; font-size:16px; letter-spacing:.04em;
+    box-shadow:0 4px 14px rgba(6,199,85,.25);
+  }
+  a.btn:active{transform:translateY(1px);}
+  .assure{
+    margin:26px auto 0; max-width:330px; text-align:left;
+    font-size:12.5px; color:var(--sub); line-height:1.8;
+  }
+  .assure li{list-style:none; padding-left:22px; position:relative; margin-bottom:6px;}
+  .assure li::before{
+    content:""; position:absolute; left:2px; top:7px; width:10px; height:6px;
+    border-left:2px solid var(--green); border-bottom:2px solid var(--green);
+    transform:rotate(-45deg);
+  }
+  footer{margin-top:34px; font-size:10.5px; letter-spacing:.14em; color:#9aa19b;}
+</style>
+</head>
+<body>
+<div class="card">
+  <img class="logo" src="logo.png" alt="HABIONE">
+
+  <div class="rule"></div>
+
+  <!-- ▼ ここの文言は自由に書き換えOK ▼ -->
+  <p class="lead">
+    HABIONE公式LINEでは、<br>
+    <strong>健康習慣づくりに役立つ情報</strong>を<br>
+    お届けしています。
+  </p>
+  <!-- ▲ ここまで ▲ -->
+
+  <div class="status" id="status">読み込み中…</div>
+  <div class="spinner" id="spinner"></div>
+  <div id="action"></div>
+
+  <ul class="assure">
+    <li>追加しても、ほかの友だちや連絡先に通知されることはありません</li>
+    <li>登録は無料。ブロックでいつでも解除できます</li>
+  </ul>
+
+  <footer>HABIONE — One Habit for Better Health.</footer>
+</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+/* ================= 設定(3つとも自分の値に書き換える) ================= */
+const LIFF_ID        = '2009484261-vdBmZwS9';            // 例: 2001234567-AbcdEfgh
+const GAS_URL        = 'https://script.google.com/macros/s/AKfycbwmR9iw-1cqANwGxdghfgK11ep5NqAD4wl1BGmEVVg7wcq44t9XmhBYOq56NN1flGoN/exec';    // 例: https://script.google.com/macros/s/XXXX/exec
+const ADD_FRIEND_URL = 'https://lin.ee/ZcAW9fG';       // 例: https://lin.ee/ZcAW9fG
+/* ===================================================================== */
+
+function getSrc(){
+  const p = new URLSearchParams(location.search);
+  if (p.get('src')) return p.get('src');
+  const state = p.get('liff.state');
+  if (state) {
+    const sp = new URLSearchParams(decodeURIComponent(state).replace(/^\?/, ''));
+    if (sp.get('src')) return sp.get('src');
+  }
+  return 'unknown';
+}
+
+function showButton(msg){
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('status').textContent = msg || '';
+  document.getElementById('action').innerHTML =
+    '<a class="btn" href="' + ADD_FRIEND_URL + '">LINEで友だち追加する</a>';
+}
+
+function showDone(){
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('status').textContent = 'すでにご登録いただいています。トーク画面をご覧ください。';
+  setTimeout(()=>{ try{ liff.closeWindow(); }catch(e){} }, 2600);
+}
+
+/* 流入元をスプレッドシート(GAS)に記録 */
+function record(userId, displayName, src){
+  return fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // preflight回避
+    body: JSON.stringify({ action: 'recordSrc', userId, displayName, src }),
+  }).catch(()=>{});
+}
+
+async function main(){
+  try{
+    await liff.init({ liffId: LIFF_ID });
+
+    if (!liff.isLoggedIn()) {
+      // GitHub Pagesは最上位ページなのでログイン画面へ遷移できる(戻ってくる)
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+
+    const profile = await liff.getProfile();
+    await record(profile.userId, profile.displayName, getSrc());
+
+    try{
+      const f = await liff.getFriendship();
+      if (f && f.friendFlag) { showDone(); return; }
+    }catch(e){}
+
+    showButton();
+
+  }catch(err){
+    // LIFFが失敗しても追加はできるように(計測なしのフォールバック)
+    showButton();
+  }
+}
+main();
+</script>
+</body>
+</html>
