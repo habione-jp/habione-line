@@ -79,11 +79,11 @@
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
-/* ================= 設定(3つとも自分の値に書き換える) ================= */
-const LIFF_ID        = '2009484261-vdBmZwS9';            // 例: 2001234567-AbcdEfgh
-const GAS_URL        = 'https://script.google.com/macros/s/AKfycbwmR9iw-1cqANwGxdghfgK11ep5NqAD4wl1BGmEVVg7wcq44t9XmhBYOq56NN1flGoN/exec';    // 例: https://script.google.com/macros/s/XXXX/exec
-const ADD_FRIEND_URL = 'https://line.me/R/ti/p/@093cqsdv';       // 例: https://lin.ee/ZcAW9fG
-/* ===================================================================== */
+/* ================= 設定 ================= */
+const LIFF_ID        = '2009484261-vdBmZwS9';
+const GAS_URL        = 'https://script.google.com/macros/s/AKfycbwmR9iw-1cqANwGxdghfgK11ep5NqAD4wl1BGmEVVg7wcq44t9XmhBYOq56NN1flGoN/exec';
+const ADD_FRIEND_URL = 'https://line.me/R/ti/p/@093cqsdv';
+/* ======================================== */
 
 function getSrc(){
   const p = new URLSearchParams(location.search);
@@ -96,6 +96,11 @@ function getSrc(){
   return 'unknown';
 }
 
+/* LINEアプリ内ブラウザかどうか(UAに Line/ が含まれる) */
+function isInLineApp(){
+  return /Line\//i.test(navigator.userAgent);
+}
+
 function showButton(msg){
   document.getElementById('spinner').style.display = 'none';
   document.getElementById('status').textContent = msg || '';
@@ -106,6 +111,7 @@ function showButton(msg){
 function showDone(){
   document.getElementById('spinner').style.display = 'none';
   document.getElementById('status').textContent = 'すでにご登録いただいています。トーク画面をご覧ください。';
+  document.getElementById('action').innerHTML = '';
   setTimeout(()=>{ try{ liff.closeWindow(); }catch(e){} }, 2600);
 }
 
@@ -113,18 +119,30 @@ function showDone(){
 function record(userId, displayName, src){
   return fetch(GAS_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // preflight回避
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: 'recordSrc', userId, displayName, src }),
   }).catch(()=>{});
 }
 
+/* 外部ブラウザ → LINEアプリ内の同じページへ転送
+   (line://app/… でOS標準の「LINEで開きますか?」が出る) */
+function bounceToLineApp(){
+  document.getElementById('spinner').style.display = 'none';
+  document.getElementById('status').textContent = 'LINEアプリを開いています…';
+  document.getElementById('action').innerHTML =
+    '<a class="btn" href="' + ADD_FRIEND_URL + '">LINEで友だち追加する</a>' +
+    '<div class="status" style="margin-top:10px;">画面が切り替わらない場合は上のボタンからどうぞ</div>';
+  location.href = 'line://app/' + LIFF_ID + '?src=' + encodeURIComponent(getSrc());
+}
+
+/* LINEアプリ内: 自動タグ付けフロー */
 async function main(){
   try{
     await liff.init({ liffId: LIFF_ID });
 
     if (!liff.isLoggedIn()) {
-      // GitHub Pagesは最上位ページなのでログイン画面へ遷移できる(戻ってくる)
-      liff.login({ redirectUri: location.href });
+      // アプリ内では通常ここに来ない(自動ログイン済みのため)
+      showButton();
       return;
     }
 
@@ -139,11 +157,11 @@ async function main(){
     showButton();
 
   }catch(err){
-    // LIFFが失敗しても追加はできるように(計測なしのフォールバック)
     showButton();
   }
 }
-main();
+
+if (isInLineApp()) { main(); } else { bounceToLineApp(); }
 </script>
 </body>
 </html>
